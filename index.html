@@ -242,7 +242,7 @@ body.tabR #s_body{display:none}
       <div class="howto" id="howto"></div>
     </div>
 
-    <div class="saved" id="ver" dir="ltr">Version 2026-12-01 e</div>
+    <div class="saved" id="ver" dir="ltr">Version 2026-12-01 f</div>
     <div class="card">
       <h2 data-i="layout"></h2>
       <div class="cal2" id="calbox"></div>
@@ -547,18 +547,25 @@ async function renderPng(kind){
 async function uploadImg(kind){
  const blob=await renderPng(kind),d=new Date(),nm=(kind==='rx'?'prescription-':'report-')+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+'.png';
  const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2);
- const fd=new FormData();let keep=0,lost=0;
+ const fd=new FormData();let keep=0,lost=0,oldV=null,why='';
  /* GHL replaces the field's files on each upload, so re-send the existing ones together with the new one */
  try{const j=await gcall('/contacts/'+encodeURIComponent(S.p.cid));const cf=((j.contact||j).customFields||[]).find(x=>x.id===G.map.file);
   let v=cf?(cf.value!==undefined?cf.value:cf.fieldValue):null;if(typeof v==='string'){try{v=JSON.parse(v)}catch(_){v=null}}
-  const ents=v?(Array.isArray(v)?v:Object.values(v)):[];
-  for(const f of ents){const u=f&&(f.url||f.fileUrl);if(!u){lost++;continue}
-   try{const rr=await fetch(u);if(!rr.ok)throw 0;const b=await rr.blob();const n=(f.meta&&f.meta.originalname)||(f.meta&&f.meta.name)||f.name||decodeURIComponent(u.split('?')[0].split('/').pop())||'file.png';fd.append(G.map.file+'_'+uid(),b,n);keep++}catch(_){lost++}}
+  oldV=(v&&typeof v==='object'&&!Array.isArray(v))?v:null;const ents=v?(Array.isArray(v)?v:Object.values(v)):[];
+  for(const f of ents){const u=f&&(f.url||f.fileUrl);if(!u){lost++;why='no url';continue}
+   try{const rr=await fetch(u);if(!rr.ok)throw new Error('HTTP '+rr.status);const b=await rr.blob();const n=(f.meta&&f.meta.originalname)||(f.meta&&f.meta.name)||f.name||decodeURIComponent(u.split('?')[0].split('/').pop())||'file.png';fd.append(G.map.file+'_'+uid(),b,n);keep++}catch(er){lost++;why=String(er&&er.message||er)}}
  }catch(_){}
  fd.append(G.map.file+'_'+uid(),blob,nm);
- if(lost)toast('Old files could not be kept: '+lost);
+
  const r=await fetch(GAPI+'/forms/upload-custom-files?contactId='+encodeURIComponent(S.p.cid)+'&locationId='+encodeURIComponent($('#g_loc').value.trim()),{method:'POST',headers:{Authorization:'Bearer '+$('#g_tok').value.trim(),Version:'2021-07-28',Accept:'application/json'},body:fd});
- if(!r.ok){let m='';try{const j=await r.json();m=' - '+(Array.isArray(j.message)?j.message.join(', '):(j.message||j.error||''))}catch(e){}throw new Error('HTTP '+r.status+m)}}
+ if(!r.ok){let m='';try{const j=await r.json();m=' - '+(Array.isArray(j.message)?j.message.join(', '):(j.message||j.error||''))}catch(e){}throw new Error('HTTP '+r.status+m)}
+ if(lost&&oldV){ /* could not re-upload old files: merge them back into the field */
+  try{const j=await gcall('/contacts/'+encodeURIComponent(S.p.cid));const cf=((j.contact||j).customFields||[]).find(x=>x.id===G.map.file);
+   let nv=cf?(cf.value!==undefined?cf.value:cf.fieldValue):null;if(typeof nv==='string'){try{nv=JSON.parse(nv)}catch(_){nv={}}}
+   const merged=Object.assign({},oldV,nv||{});
+   await gcall('/contacts/'+encodeURIComponent(S.p.cid),{method:'PUT',body:JSON.stringify({customFields:[{id:G.map.file,value:merged}]})});
+  }catch(er){toast('Old files lost ('+why+'; '+er.message+')',9000)}
+ }else if(lost)toast('Old files lost: '+why,9000)}
 async function saveNote(kind,silent){
  if(kind==='rx'&&!S.rx.some(r=>r.name||doseText(r))){if(!silent)toast(t('addmed'));return}
  const text=kind==='rx'?rxText():rptText();
