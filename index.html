@@ -242,7 +242,7 @@ body.tabR #s_body{display:none}
       <div class="howto" id="howto"></div>
     </div>
 
-    <div class="saved" id="ver" dir="ltr">Version 2026-12-01 h</div>
+    <div class="saved" id="ver" dir="ltr">Version 2026-12-01 i</div>
     <div class="card">
       <h2 data-i="layout"></h2>
       <div class="cal2" id="calbox"></div>
@@ -626,21 +626,23 @@ async function hsLoad(){
  }catch(er){HS.ok=false;HS.err=er.message;hsStat()}finally{HS.busy=false}}
 $('#hRefresh').onclick=()=>hsLoad();
 $('#g_hkey').oninput=e=>{S.cfg.histKey=e.target.value.trim();HS.tk=HS.dk='';persist();hsStat()};
+const HST={};
 function histUI(){const box=$('#hlist'),f=$('#hfilter').value.trim().toLowerCase();box.innerHTML='';
  const items=[...S.hist].reverse().filter(h=>!f||(h.name+' '+(h.mother||'')).toLowerCase().includes(f));
  if(!items.length){box.innerHTML='<div class="saved"></div>';box.firstChild.textContent=t('hempty');return}
  items.forEach(h=>{const d=document.createElement('div');d.className='he';const tm=new Date(h.t);
-  d.innerHTML='<div class="t" dir="auto"></div><div class="s"></div><div class="bd"></div><div class="ac"></div><pre></pre>';
+  d.innerHTML='<div class="t" dir="auto"></div><div class="s"></div><div class="bd"></div><div class="ac"></div><div class="saved hs"></div><pre></pre>';
   d.querySelector('.t').textContent=h.name+' · '+fmtDate(h.date);
   d.querySelector('.s').textContent=(h.kind==='rx'?t('kRx'):t('kRpt'))+' · '+fmtDate(tm.getFullYear()+'-'+pad(tm.getMonth()+1)+'-'+pad(tm.getDate()))+' '+pad(tm.getHours())+':'+pad(tm.getMinutes())+(h.mother&&h.mother!==h.name?' · '+h.mother:'');
   const bd=d.querySelector('.bd');const mk=(txt,cls)=>{const s=document.createElement('span');s.className='bdg '+(cls||'');s.textContent=txt;bd.appendChild(s)};
   if(h.cid)mk(h.saved?t('inc'):t('notinc'),h.saved?'ok':'warn');else mk(t('notinc'),'warn');if(h.imaged)mk(t('imgb'),'ok');if(h.printed)mk(t('printed'));
+  const hl=d.querySelector('.hs'),st=HST[h.id];if(st){hl.textContent=st.m;hl.style.color=st.c}
   const ac=d.querySelector('.ac'),pre=d.querySelector('pre');pre.textContent=h.text;
   const b=(txt,fn,cls)=>{const x=document.createElement('button');x.className='btn sm '+(cls||'');x.textContent=txt;x.onclick=fn;ac.appendChild(x)};
   b(t('view'),()=>{pre.style.display=pre.style.display==='block'?'none':'block'});
   b(t('reopen'),()=>reopen(h));
   if(h.cid){const a=document.createElement('a');a.className='btn sm';a.target='_blank';a.rel='noopener';a.href=crmLink(h);a.textContent=t('openc');ac.appendChild(a);
-   b(t('hsave'),async()=>{reopen(h,true);await saveNote(h.kind,true);const q=sv[h.kind];if(q)toast(t(q.key,q.args),5000)})}
+   b(t('hsave'),async()=>{if(HST[h.id]&&HST[h.id].busy)return;HST[h.id]={busy:1,m:t('saving'),c:'var(--mut)'};histUI();reopen(h,true);await saveNote(h.kind,true);const q=sv[h.kind];HST[h.id]=q&&q.key?{m:t(q.key,q.args),c:q.cls==='bad'?'var(--err)':q.cls==='ok'?'var(--ok)':'var(--mut)'}:null;histUI()})}
   b(t('hprint'),()=>{reopen(h);doPrint(h.kind)},'p')
   box.appendChild(d)})}
 function reopen(h,stay){S.p.cid=h.cid||'';S.p.mother=h.mother||'';S.p.name=h.name&&h.name!=='—'?h.name:'';$('#p_name').value=S.p.name;chip();
@@ -654,8 +656,8 @@ $('#clrHist').onclick=()=>{if(confirm(t('confirmclr'))){S.hist=[];persist();hist
 /* ---------- print ---------- */
 function doPrint(kind){
  if(kind==='rx'&&!S.rx.some(r=>r.name||doseText(r))){toast(t('addmed'));return}
- logHist(kind,{printed:true});if(S.cfg.autosave)saveNote(kind,true);
- setTimeout(()=>{try{window.print()}catch(e){toast(t('blocked'))}},50)}
+ logHist(kind,{printed:true});
+ setTimeout(()=>{try{window.print()}catch(e){toast(t('blocked'))}if(S.cfg.autosave)saveNote(kind,true)},50)}
 $('#printBtn').onclick=()=>doPrint('rx');$('#printBtn3').onclick=()=>doPrint('rpt');
 
 /* ---------- tabs + language ---------- */
