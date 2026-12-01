@@ -23,6 +23,13 @@ body{font-family:Inter,Cairo,system-ui,sans-serif;background:var(--bg);color:var
 .conn.ok i{background:#12b76a}.conn.bad i{background:#f04438}
 #lang{all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;color:#344054}
 #lang:hover{background:var(--soft);color:var(--blue)}
+#dl{all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 6px;border-radius:8px;color:#344054;font-weight:700;font-size:13px;box-sizing:border-box}
+#dl:hover{background:var(--soft);color:var(--blue)}
+.mw{position:relative;display:block}.mw>input,.mw>textarea{padding-inline-end:42px}
+.mic{all:unset;cursor:pointer;position:absolute;top:5px;inset-inline-end:6px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#475467;background:#f2f4f7;z-index:2}
+.mic:hover{background:#e0eaff;color:var(--blue)}.mic.rec{background:#d92d20;color:#fff;animation:mp 1s infinite}
+@keyframes mp{50%{box-shadow:0 0 0 6px rgba(217,45,32,.25)}}
+@media print{.mic,#dl{display:none!important}}
 .app{display:grid;grid-template-columns:minmax(380px,520px) 1fr;gap:24px;padding:20px 24px;max-width:1500px;margin:auto}
 @media(max-width:1000px){.app{grid-template-columns:1fr}}
 .tab{display:none}.tab.on{display:block}
@@ -136,7 +143,7 @@ body.tabR #s_body{display:none}
   </nav>
   <div class="right">
     <div class="conn" id="conn"><i></i><span></span></div>
-    <button id="lang" title="English / العربية" aria-label="Language"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.7 4 6 4 9.5s-1.4 6.8-4 9.5c-2.6-2.7-4-6-4-9.5s1.4-6.8 4-9.5z"/></svg></button>
+    <button id="dl" title="Dictation language / لغة الإملاء"></button><button id="lang" title="English / العربية" aria-label="Language"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.7 4 6 4 9.5s-1.4 6.8-4 9.5c-2.6-2.7-4-6-4-9.5s1.4-6.8 4-9.5z"/></svg></button>
   </div>
 </header>
 
@@ -242,7 +249,7 @@ body.tabR #s_body{display:none}
       <div class="howto" id="howto"></div>
     </div>
 
-    <div class="saved" id="ver" dir="ltr">Version 2026-12-01 k</div>
+    <div class="saved" id="ver" dir="ltr">Version 2026-12-02 L</div>
     <div class="card">
       <h2 data-i="layout"></h2>
       <div class="cal2" id="calbox"></div>
@@ -406,7 +413,7 @@ function rxList(){const box=$('#rxList');box.innerHTML='';
   const q=s=>c.querySelector(s),pv=()=>{q('.pvw').textContent=doseText(r)||t('pvph')};
   q('.rn').placeholder=t('medph');q('.rn').value=r.name;q('.a').value=r.amt||'';q('.fr').value=r.f||'';q('.d').value=r.d||'';q('.nt').value=r.note||'';pv();
   const bind=(sel,key)=>q(sel).oninput=q(sel).onchange=e=>{r[key]=e.target.value;pv();sheet()};
-  bind('.rn','name');bind('.a','amt');bind('.u','unit');bind('.fr','f');bind('.fu','fu');bind('.d','d');bind('.du','du');bind('.nt','note');
+  bind('.rn','name');bind('.a','amt');bind('.u','unit');bind('.fr','f');bind('.fu','fu');bind('.d','d');bind('.du','du');bind('.nt','note');addMic(q('.nt'));
   const[up,dn,rm]=c.querySelectorAll('.head button');
   up.onclick=()=>{if(i>0){[S.rx[i-1],S.rx[i]]=[S.rx[i],S.rx[i-1]];rxList();sheet()}};
   dn.onclick=()=>{if(i<S.rx.length-1){[S.rx[i+1],S.rx[i]]=[S.rx[i],S.rx[i+1]];rxList();sheet()}};
@@ -652,6 +659,27 @@ function reopen(h,stay){S.p.cid=h.cid||'';S.p.mother=h.mother||'';S.p.name=h.nam
 $('#hfilter').oninput=histUI;
 $('#expHist').onclick=()=>{const b=new Blob([JSON.stringify(S.hist,null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='prescription-history.json';a.click()};
 $('#clrHist').onclick=()=>{if(confirm(t('confirmclr'))){S.hist=[];persist();histUI()}};
+
+/* ---------- dictation (browser speech recognition) ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let REC=null,RB=null;
+const MICSVG='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>';
+function dlPaint(){$('#dl').textContent=S.cfg.dict==='en-US'?'EN':'ع';$('#dl').style.display=SR?'flex':'none'}
+$('#dl').onclick=()=>{S.cfg.dict=S.cfg.dict==='en-US'?'ar-EG':'en-US';persist();dlPaint();toast(S.cfg.dict==='en-US'?'Dictation: English':'الإملاء: عربي',1800)};
+function micStop(){if(REC){try{REC.stop()}catch(e){}}}
+function micGo(el,btn){
+ if(!SR){toast('Dictation needs Chrome or Edge');return}
+ if(REC&&RB===btn){micStop();return}
+ micStop();
+ const rec=new SR();rec.lang=S.cfg.dict||'ar-EG';rec.continuous=true;rec.interimResults=true;
+ const base=el.value,sep=base&&!/\s$/.test(base)?' ':'';let fin='';
+ const put=v=>{el.value=base+sep+v;el.dispatchEvent(new Event('input',{bubbles:true}))};
+ rec.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=(fin?' ':'')+r[0].transcript.trim();else it+=r[0].transcript}put(fin+(it?(fin?' ':'')+it:''))};
+ rec.onerror=e=>{const m={'not-allowed':'Allow the microphone for this site (lock icon in the address bar)','service-not-allowed':'Allow the microphone for this site','no-speech':'No speech heard','audio-capture':'No microphone found','network':'Dictation needs internet'}[e.error];if(e.error!=='aborted')toast(m||('Dictation error: '+e.error),4500)};
+ rec.onend=()=>{btn.classList.remove('rec');if(REC===rec){REC=null;RB=null}el.dispatchEvent(new Event('change',{bubbles:true}))};
+ REC=rec;RB=btn;btn.classList.add('rec');try{rec.start()}catch(e){btn.classList.remove('rec');REC=null;RB=null}}
+function addMic(el){if(!el||el.parentNode.classList.contains('mw'))return;const w=document.createElement('span');w.className='mw';el.parentNode.insertBefore(w,el);w.appendChild(el);
+ const b=document.createElement('button');b.type='button';b.className='mic';b.innerHTML=MICSVG;b.title='Dictate / إملاء';b.tabIndex=-1;b.onmousedown=e=>e.preventDefault();b.onclick=()=>micGo(el,b);w.appendChild(b)}
+['p_name','p_dx','p_extra','r_title','r_dx','r_extra','r_body'].forEach(id=>addMic($('#'+id)));dlPaint();
 
 /* ---------- print ---------- */
 let PK=null;
